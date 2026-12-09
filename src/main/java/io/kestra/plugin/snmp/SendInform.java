@@ -2,12 +2,7 @@ package io.kestra.plugin.snmp;
 
 import org.snmp4j.*;
 import org.snmp4j.event.ResponseEvent;
-import org.snmp4j.mp.MPv3;
 import org.snmp4j.mp.SnmpConstants;
-import org.snmp4j.security.SecurityModels;
-import org.snmp4j.security.SecurityProtocols;
-import org.snmp4j.security.USM;
-import org.snmp4j.security.UsmUser;
 import org.snmp4j.smi.*;
 import org.snmp4j.transport.DefaultUdpTransportMapping;
 
@@ -73,11 +68,12 @@ public class SendInform extends AbstractSnmpTask implements RunnableTask<SendInf
         var rTimeout = runContext.render(this.timeoutMs).as(Integer.class).orElse(2000);
         var rBindings = runContext.render(this.bindings).asList(AbstractSnmpTask.VarBind.class);
         var rRetries = runContext.render(this.retries).as(Integer.class).orElse(1);
+        var rV3 = runContext.render(this.v3).as(AbstractSnmpTask.V3Security.class).orElse(null);
 
         Address targetAddress = new UdpAddress(rHost + "/" + rPort);
         TransportMapping<UdpAddress> transport = new DefaultUdpTransportMapping();
 
-        try (transport; var snmp = new Snmp(transport)) {
+        try (transport; var snmp = SnmpSession.open(transport, rV3 != null ? rV3.getEngineId() : null)) {
             transport.listen();
 
             PDU pdu = new PDU();
@@ -103,25 +99,11 @@ public class SendInform extends AbstractSnmpTask implements RunnableTask<SendInf
                 cTarget.setVersion(SnmpConstants.version2c);
                 target = cTarget;
             } else if (rVersion.equalsIgnoreCase("v3")) {
-                USM usm = new USM(
-                    SecurityProtocols.getInstance(),
-                    new OctetString(MPv3.createLocalEngineID()), 0
-                );
-                SecurityModels.getInstance().addSecurityModel(usm);
+                var v3sec = rV3;
+                if (v3sec == null)
+                    throw new IllegalArgumentException("v3 settings required");
 
-                var v3sec = runContext.render(this.v3).as(AbstractSnmpTask.V3Security.class)
-                    .orElseThrow(() -> new IllegalArgumentException("v3 settings required"));
-
-                snmp.getUSM().addUser(
-                    new OctetString(v3sec.getUsername()),
-                    new UsmUser(
-                        new OctetString(v3sec.getUsername()),
-                        AbstractSnmpTask.AuthProtocol.fromString(v3sec.getAuthProtocol()),
-                        v3sec.getAuthPassword() != null ? new OctetString(v3sec.getAuthPassword()) : null,
-                        AbstractSnmpTask.PrivProtocol.fromString(v3sec.getPrivProtocol()),
-                        v3sec.getPrivPassword() != null ? new OctetString(v3sec.getPrivPassword()) : null
-                    )
-                );
+                SnmpSession.addUser(snmp, v3sec);
 
                 UserTarget uTarget = new UserTarget();
                 uTarget.setAddress(targetAddress);

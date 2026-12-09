@@ -203,5 +203,16 @@ public abstract class AbstractSnmpTask extends Task {
         @Schema(title = "Privacy password", description = "Password for the chosen privacy protocol; optional when privacy is disabled")
         @PluginProperty(secret = true, group = "connection")
         private String privPassword;
+
+        @Schema(
+            title = "SNMPv3 local engine ID",
+            description = """
+                Hex-encoded engine ID of this sender, 5 to 32 octets (e.g. `80001f8880c0a80001`); a `0x` prefix and `:` separators are accepted.
+                For `SendTrap` it is the authoritative engine ID of the trap: set it when the manager binds the v3 user to a fixed engine ID (`createUser -e` in Net-SNMP).
+                For `SendInform` the manager is authoritative and its engine ID is discovered, so this only sets the local engine ID.
+                When unset, a random engine ID is generated on every run."""
+        )
+        @PluginProperty(group = "advanced")
+        private String engineId;
     }
 }
