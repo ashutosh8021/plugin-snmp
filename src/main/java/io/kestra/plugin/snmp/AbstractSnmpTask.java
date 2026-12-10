@@ -50,7 +50,12 @@ public abstract class AbstractSnmpTask extends Task {
     @ToString.Exclude
     protected Property<String> community;
 
-    @Schema(title = "SNMPv3 security settings", description = "Username and optional auth/privacy protocols required for v3")
+    @Schema(
+        title = "SNMPv3 security settings",
+        description = """
+            Username and optional auth/privacy protocols required for v3.
+            Prefer `SHA256` or higher for authentication and `AES128` for privacy."""
+    )
     @PluginProperty(group = "advanced")
     protected Property<V3Security> v3;
 
@@ -188,7 +193,12 @@ public abstract class AbstractSnmpTask extends Task {
         @PluginProperty(secret = true, group = "connection")
         private String username;
 
-        @Schema(title = "Auth protocol", description = "MD5, SHA, SHA224, SHA256, SHA384, SHA512; blank disables authentication. MD5 and SHA (SHA-1) are cryptographically weak and deprecated; prefer SHA256 or higher.")
+        @Schema(
+            title = "Auth protocol",
+            description = """
+                Authentication protocol for SNMPv3: `SHA256` (recommended), `SHA384`, `SHA512`, `SHA224`, or legacy `MD5` / `SHA` (SHA-1); blank disables authentication.
+                `MD5` and `SHA` (SHA-1) are legacy, cryptographically weak (CWE-327), and deprecated — retained only for compatibility with old devices that support no stronger algorithm. Prefer `SHA256` or higher."""
+        )
         @PluginProperty(group = "connection")
         private String authProtocol;
 
@@ -196,7 +206,13 @@ public abstract class AbstractSnmpTask extends Task {
         @PluginProperty(secret = true, group = "connection")
         private String authPassword;
 
-        @Schema(title = "Privacy protocol", description = "DES, AES128, AES192, AES256; blank disables encryption. DES is cryptographically weak and deprecated; prefer AES128 or higher.")
+        @Schema(
+            title = "Privacy protocol",
+            description = """
+                Privacy (encryption) protocol for SNMPv3: `AES128` (recommended), `AES192`, `AES256`, or legacy `DES`; blank disables encryption.
+                `AES192` and `AES256` use SNMP4J's non-standard key extension (RFC 3826 standardizes only AES-128) and must match what the receiving manager expects.
+                `DES` is legacy, cryptographically weak (CWE-327, 56-bit key), and deprecated — retained only for compatibility with old devices that support no stronger algorithm. Prefer `AES128`."""
+        )
         @PluginProperty(group = "advanced")
         private String privProtocol;
 

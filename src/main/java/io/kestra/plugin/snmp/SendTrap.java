@@ -22,12 +22,16 @@ import lombok.experimental.SuperBuilder;
 @NoArgsConstructor
 @Schema(
     title = "Send SNMP trap to manager",
-    description = "Builds and sends an SNMP v1/v2c/v3 trap to the configured host:port. Renders properties with the run context; defaults to localhost:162, version v2c, community public. v1/v2c use plaintext communities—use v3 to add authentication and privacy."
+    description = """
+        Builds and sends an SNMP v1/v2c/v3 trap to the configured host:port.
+        Renders properties with the run context; defaults to localhost:162, version v2c, community public.
+        v1/v2c use plaintext communities—use v3 with `SHA256` (or higher) authentication and `AES128` privacy; legacy `MD5`, `SHA` (SHA-1), and `DES` options are deprecated.
+        For SNMPv3 traps, set `v3.engineId` when the manager binds the v3 user to a fixed engine ID; otherwise a random engine ID is generated per run."""
 )
 @Plugin(
     examples = {
         @Example(
-            title = "Send SNMP v2c trap on error",
+            title = "Send SNMPv3 trap on error using SHA256 and AES128",
             full = true,
             code = """
                     id: snmp-trap-on-failure
@@ -44,8 +48,13 @@ import lombok.experimental.SuperBuilder;
                         type: io.kestra.plugin.snmp.SendTrap
                         host: "snmp.manager.local"
                         port: 162
-                        snmpVersion: "v2c"
-                        community: "public"
+                        snmpVersion: "v3"
+                        v3:
+                          username: "{{ secret('SNMP_USERNAME') }}"
+                          authProtocol: "SHA256"
+                          authPassword: "{{ secret('SNMP_AUTH_PASSWORD') }}"
+                          privProtocol: "AES128"
+                          privPassword: "{{ secret('SNMP_PRIV_PASSWORD') }}"
                         trapOid: "1.3.6.1.4.1.8072.2.3.0.1"
                         bindings:
                           - oid: "1.3.6.1.2.1.1.3.0"
