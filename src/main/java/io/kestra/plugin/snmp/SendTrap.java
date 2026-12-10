@@ -53,6 +53,32 @@ import lombok.experimental.SuperBuilder;
                           - oid: "1.3.6.1.4.1.8072.2.3.2.1"
                             value: "FAILED"
                 """
+        ),
+        @Example(
+            title = "Send an SNMPv3 trap to a manager that binds the user to a fixed engine ID",
+            full = true,
+            code = """
+                    id: snmpv3-trap-fixed-engine
+                    namespace: company.team
+
+                    tasks:
+                      - id: trap
+                        type: io.kestra.plugin.snmp.SendTrap
+                        host: "nms.example.com"
+                        port: 162
+                        snmpVersion: "v3"
+                        trapOid: "1.3.6.1.4.1.8072.2.3.0.1"
+                        v3:
+                          username: kestra
+                          engineId: "{{ secret('SNMP_ENGINE_ID') }}"
+                          authProtocol: SHA256
+                          authPassword: "{{ secret('SNMP_AUTH_PASSWORD') }}"
+                          privProtocol: AES128
+                          privPassword: "{{ secret('SNMP_PRIV_PASSWORD') }}"
+                        bindings:
+                          - oid: "1.3.6.1.2.1.1.5.0"
+                            value: "{{ flow.id }}"
+                """
         )
     }
 )
@@ -65,24 +91,24 @@ public class SendTrap extends AbstractSnmpTask implements RunnableTask<VoidOutpu
         var rTrapOid = runContext.render(this.trapOid).as(String.class).orElseThrow();
         var rTimeout = runContext.render(this.timeoutMs).as(Integer.class).orElse(1500);
         var rBindings = runContext.render(this.bindings).asList(AbstractSnmpTask.VarBind.class);
+        var rV3 = runContext.render(this.v3).as(AbstractSnmpTask.V3Security.class).orElse(null);
 
         Address targetAddress = new UdpAddress(rHost + "/" + rPort);
         TransportMapping<UdpAddress> transport = new DefaultUdpTransportMapping();
 
-        try (var snmp = new Snmp(transport)) {
+        try (var snmp = SnmpSession.open(transport, rV3 != null ? rV3.getEngineId() : null)) {
             transport.listen();
 
             SnmpVersion ver = SnmpVersion.fromString(rVersion);
             SnmpVersion.Built built = ver.build(
                 runContext, targetAddress, rTimeout,
                 rTrapOid, rBindings,
-                runContext.render(this.v3).as(AbstractSnmpTask.V3Security.class).orElse(null),
+                rV3,
                 runContext.render(this.community).as(String.class).orElse("public"),
                 snmp
             );
 
             snmp.send(built.getPdu(), built.getTarget());
-            ;
 
             runContext.logger().info("SNMP trap sent to {}:{}", rHost, rPort);
 

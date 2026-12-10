@@ -1,0 +1,46 @@
+package io.kestra.plugin.snmp;
+
+import java.time.Instant;
+
+import org.junit.jupiter.api.Test;
+import org.snmp4j.smi.OctetString;
+
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class SnmpSessionTest {
+    @Test
+    void parseEngineId_acceptsPlainPrefixedAndColonSeparatedHex() {
+        var expected = new OctetString(new byte[] { (byte) 0x80, 0x00, 0x1f, (byte) 0x88, (byte) 0x80, (byte) 0xc0, (byte) 0xa8, 0x00, 0x01 });
+
+        assertThat(SnmpSession.parseEngineId("80001f8880c0a80001"), is(expected));
+        assertThat(SnmpSession.parseEngineId(" 0x80001F8880C0A80001 "), is(expected));
+        assertThat(SnmpSession.parseEngineId("80:00:1f:88:80:c0:a8:00:01"), is(expected));
+    }
+
+    @Test
+    void parseEngineId_rejectsNonHex() {
+        var e = assertThrows(IllegalArgumentException.class, () -> SnmpSession.parseEngineId("80001f88zz"));
+
+        assertThat(e.getMessage(), containsString("expected hex digits"));
+    }
+
+    @Test
+    void parseEngineId_rejectsLengthOutside5To32Octets() {
+        var tooShort = assertThrows(IllegalArgumentException.class, () -> SnmpSession.parseEngineId("80001f88"));
+        var tooLong = assertThrows(IllegalArgumentException.class, () -> SnmpSession.parseEngineId("80".repeat(33)));
+
+        assertThat(tooShort.getMessage(), containsString("must be 5 to 32 octets, got 4"));
+        assertThat(tooLong.getMessage(), containsString("must be 5 to 32 octets, got 33"));
+    }
+
+    @Test
+    void engineTime_followsTheWallClockSoItGrowsAcrossRuns() {
+        var first = SnmpSession.engineTime(Instant.parse("2026-12-09T10:00:00Z"));
+        var later = SnmpSession.engineTime(Instant.parse("2026-12-09T10:03:00Z"));
+
+        assertThat(first, greaterThan(0));
+        assertThat(later - first, is(180));
+    }
+}

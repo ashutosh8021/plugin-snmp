@@ -9,12 +9,7 @@ import org.snmp4j.ScopedPDU;
 import org.snmp4j.Snmp;
 import org.snmp4j.Target;
 import org.snmp4j.UserTarget;
-import org.snmp4j.mp.MPv3;
 import org.snmp4j.mp.SnmpConstants;
-import org.snmp4j.security.SecurityModels;
-import org.snmp4j.security.SecurityProtocols;
-import org.snmp4j.security.USM;
-import org.snmp4j.security.UsmUser;
 import org.snmp4j.smi.Address;
 import org.snmp4j.smi.Counter64;
 import org.snmp4j.smi.Gauge32;
@@ -77,12 +72,6 @@ public enum SnmpVersion {
             if (sec == null)
                 throw new IllegalArgumentException("v3 settings required");
 
-            USM usm = new USM(SecurityProtocols.getInstance(), new OctetString(MPv3.createLocalEngineID()), 0);
-            SecurityModels.getInstance().addSecurityModel(usm);
-
-            OID authProt = AbstractSnmpTask.AuthProtocol.fromString(sec.getAuthProtocol());
-            OID privProt = AbstractSnmpTask.PrivProtocol.fromString(sec.getPrivProtocol());
-
             if (sec.getAuthProtocol() != null && !sec.getAuthProtocol().isBlank()
                 && AbstractSnmpTask.AuthProtocol.fromStringEnum(sec.getAuthProtocol()).isWeak()) {
                 runContext.logger().warn("SNMPv3 auth protocol '{}' is cryptographically weak and deprecated; prefer SHA256 or higher.", sec.getAuthProtocol());
@@ -92,16 +81,7 @@ public enum SnmpVersion {
                 runContext.logger().warn("SNMPv3 privacy protocol '{}' is cryptographically weak and deprecated; prefer AES128 or higher.", sec.getPrivProtocol());
             }
 
-            snmp.getUSM().addUser(
-                new OctetString(sec.getUsername()),
-                new UsmUser(
-                    new OctetString(sec.getUsername()),
-                    authProt,
-                    sec.getAuthPassword() != null ? new OctetString(sec.getAuthPassword()) : null,
-                    privProt,
-                    sec.getPrivPassword() != null ? new OctetString(sec.getPrivPassword()) : null
-                )
-            );
+            SnmpSession.addUser(snmp, sec);
 
             ScopedPDU pdu = new ScopedPDU();
             pdu.setType(PDU.NOTIFICATION);
