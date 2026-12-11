@@ -7,6 +7,9 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 
 import org.junit.jupiter.api.Test;
+import org.snmp4j.security.AuthMD5;
+import org.snmp4j.security.AuthSHA;
+import org.snmp4j.security.SecurityProtocols;
 import org.snmp4j.smi.OID;
 import org.snmp4j.smi.OctetString;
 
@@ -57,6 +60,10 @@ class SendTrapTest {
     private static final int TRAPS = 40;
 
     private SendTrap v3Trap(int port, String username, String engineId, String name) {
+        return v3Trap(port, username, engineId, name, "SHA256", "AES128");
+    }
+
+    private SendTrap v3Trap(int port, String username, String engineId, String name, String authProtocol, String privProtocol) {
         return SendTrap.builder()
             .host(Property.ofValue("127.0.0.1"))
             .port(Property.ofValue(port))
@@ -66,10 +73,10 @@ class SendTrapTest {
                 Property.ofValue(
                     AbstractSnmpTask.V3Security.builder()
                         .username(username)
-                        .authProtocol("SHA256")
+                        .authProtocol(authProtocol)
                         .authPassword(username + "-auth-pass")
-                        .privProtocol("AES128")
-                        .privPassword(username + "-priv-pass")
+                        .privProtocol(privProtocol)
+                        .privPassword(privProtocol != null ? username + "-priv-pass" : null)
                         .engineId(engineId)
                         .build()
                 )
@@ -95,6 +102,48 @@ class SendTrapTest {
             assertThat(pdu, notNullValue());
             assertThat(pdu.getContextEngineID(), is(SnmpSession.parseEngineId(ENGINE_ID)));
             assertThat(pdu.getVariable(new OID("1.3.6.1.2.1.1.5.0")), is(new OctetString("first")));
+        }
+    }
+
+    @Test
+    void v3TrapWithMd5AndDes_isDeliveredToALegacyManager() throws Exception {
+        assertLegacyTrapDelivered("MD5", "DES");
+    }
+
+    @Test
+    void v3TrapWithSha1AndAes128_isDeliveredToALegacyManager() throws Exception {
+        assertLegacyTrapDelivered("SHA", "AES128");
+    }
+
+    @Test
+    void v3TrapWithMd5AndNoPrivacy_isDeliveredToALegacyManager() throws Exception {
+        assertLegacyTrapDelivered("MD5", null);
+    }
+
+    @Test
+    void v3TrapWithSha1AndNoPrivacy_isDeliveredToALegacyManager() throws Exception {
+        assertLegacyTrapDelivered("SHA", null);
+    }
+
+    private void assertLegacyTrapDelivered(String authProtocol, String privProtocol) throws Exception {
+        try (var receiver = new V3TrapReceiver()) {
+            receiver.addUser(
+                ENGINE_ID,
+                "legacy",
+                AbstractSnmpTask.AuthProtocol.fromString(authProtocol),
+                "legacy-auth-pass",
+                privProtocol != null ? AbstractSnmpTask.PrivProtocol.fromString(privProtocol) : null,
+                privProtocol != null ? "legacy-priv-pass" : null
+            );
+
+            v3Trap(receiver.port(), "legacy", ENGINE_ID, authProtocol + "-" + privProtocol, authProtocol, privProtocol).run(runContextFactory.of());
+            var pdu = receiver.poll(5000);
+
+            assertThat(pdu, notNullValue());
+            assertThat(pdu.getVariable(new OID("1.3.6.1.2.1.1.5.0")), is(new OctetString(authProtocol + "-" + privProtocol)));
+            // Enabled for that run only, not for every SNMP4J user in the worker JVM
+            assertThat(SecurityProtocols.getInstance().getAuthenticationProtocol(AuthMD5.ID), nullValue());
+            assertThat(SecurityProtocols.getInstance().getAuthenticationProtocol(AuthSHA.ID), nullValue());
         }
     }
 

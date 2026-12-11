@@ -3,7 +3,12 @@ package io.kestra.plugin.snmp;
 import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
+import org.snmp4j.security.AuthHMAC192SHA256;
+import org.snmp4j.security.AuthMD5;
+import org.snmp4j.security.AuthSHA;
+import org.snmp4j.security.SecurityProtocols;
 import org.snmp4j.smi.OctetString;
+import org.snmp4j.transport.DefaultUdpTransportMapping;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -42,5 +47,33 @@ class SnmpSessionTest {
 
         assertThat(first, greaterThan(0));
         assertThat(later - first, is(180));
+    }
+
+    @Test
+    void open_doesNotEnableLegacyAuthProtocolsByDefault() throws Exception {
+        try (var snmp = SnmpSession.open(new DefaultUdpTransportMapping(), null)) {
+            var protocols = snmp.getUSM().getSecurityProtocols();
+
+            assertThat(protocols, not(sameInstance(SecurityProtocols.getInstance())));
+            assertThat(protocols.getAuthenticationProtocol(AuthHMAC192SHA256.ID), notNullValue());
+            assertThat(protocols.getAuthenticationProtocol(AuthMD5.ID), nullValue());
+            assertThat(protocols.getAuthenticationProtocol(AuthSHA.ID), nullValue());
+        }
+    }
+
+    @Test
+    void enableLegacyAuthProtocol_enablesOnlyTheSelectedOne() {
+        var protocols = new SecurityProtocols(SecurityProtocols.SecurityProtocolSet.none);
+
+        SnmpSession.enableLegacyAuthProtocol(protocols, AuthHMAC192SHA256.ID);
+        assertThat(protocols.getAuthenticationProtocol(AuthMD5.ID), nullValue());
+        assertThat(protocols.getAuthenticationProtocol(AuthSHA.ID), nullValue());
+
+        SnmpSession.enableLegacyAuthProtocol(protocols, AuthMD5.ID);
+        assertThat(protocols.getAuthenticationProtocol(AuthMD5.ID), notNullValue());
+        assertThat(protocols.getAuthenticationProtocol(AuthSHA.ID), nullValue());
+
+        SnmpSession.enableLegacyAuthProtocol(protocols, AuthSHA.ID);
+        assertThat(protocols.getAuthenticationProtocol(AuthSHA.ID), notNullValue());
     }
 }

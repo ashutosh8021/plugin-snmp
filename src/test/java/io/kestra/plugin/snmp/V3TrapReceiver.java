@@ -10,10 +10,13 @@ import org.snmp4j.ScopedPDU;
 import org.snmp4j.Snmp;
 import org.snmp4j.mp.MPv3;
 import org.snmp4j.security.AuthHMAC192SHA256;
+import org.snmp4j.security.AuthMD5;
+import org.snmp4j.security.AuthSHA;
 import org.snmp4j.security.PrivAES128;
 import org.snmp4j.security.SecurityProtocols;
 import org.snmp4j.security.USM;
 import org.snmp4j.security.UsmUser;
+import org.snmp4j.smi.OID;
 import org.snmp4j.smi.OctetString;
 import org.snmp4j.smi.UdpAddress;
 import org.snmp4j.transport.DefaultUdpTransportMapping;
@@ -26,9 +29,13 @@ class V3TrapReceiver implements AutoCloseable {
     private final LinkedBlockingQueue<CommandResponderEvent<?>> received = new LinkedBlockingQueue<>();
 
     V3TrapReceiver() throws IOException {
-        SecurityProtocols.getInstance().addDefaultProtocols();
+        // Its own protocols, with the legacy ones an old manager accepts, so the JVM-wide instance is left as the sender finds it
+        var protocols = new SecurityProtocols(SecurityProtocols.SecurityProtocolSet.none);
+        protocols.addDefaultProtocols();
+        protocols.addAuthenticationProtocol(new AuthMD5());
+        protocols.addAuthenticationProtocol(new AuthSHA());
         transport = new DefaultUdpTransportMapping(new UdpAddress("127.0.0.1/0"));
-        usm = new USM(SecurityProtocols.getInstance(), new OctetString(MPv3.createLocalEngineID()), 0);
+        usm = new USM(protocols, new OctetString(MPv3.createLocalEngineID()), 0);
         var dispatcher = new MessageDispatcherImpl();
         dispatcher.addMessageProcessingModel(new MPv3(usm));
         snmp = new Snmp(dispatcher, transport);
@@ -41,10 +48,20 @@ class V3TrapReceiver implements AutoCloseable {
     }
 
     void addUser(String engineIdHex, String username, String authPassword, String privPassword) {
+        addUser(engineIdHex, username, AuthHMAC192SHA256.ID, authPassword, PrivAES128.ID, privPassword);
+    }
+
+    void addUser(String engineIdHex, String username, OID authProtocol, String authPassword, OID privProtocol, String privPassword) {
         usm.addUser(
             new OctetString(username),
             SnmpSession.parseEngineId(engineIdHex),
-            new UsmUser(new OctetString(username), AuthHMAC192SHA256.ID, new OctetString(authPassword), PrivAES128.ID, new OctetString(privPassword))
+            new UsmUser(
+                new OctetString(username),
+                authProtocol,
+                new OctetString(authPassword),
+                privProtocol,
+                privPassword != null ? new OctetString(privPassword) : null
+            )
         );
     }
 
