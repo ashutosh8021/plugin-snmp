@@ -67,26 +67,26 @@ import lombok.experimental.SuperBuilder;
             title = "Send an SNMPv3 trap to a manager that binds the user to a fixed engine ID",
             full = true,
             code = """
-                    id: snmpv3-trap-fixed-engine
-                    namespace: company.team
+                id: snmpv3-trap-fixed-engine
+                namespace: company.team
 
-                    tasks:
-                      - id: trap
-                        type: io.kestra.plugin.snmp.SendTrap
-                        host: "nms.example.com"
-                        port: 162
-                        snmpVersion: "v3"
-                        trapOid: "1.3.6.1.4.1.8072.2.3.0.1"
-                        v3:
-                          username: kestra
-                          engineId: "{{ secret('SNMP_ENGINE_ID') }}"
-                          authProtocol: SHA256
-                          authPassword: "{{ secret('SNMP_AUTH_PASSWORD') }}"
-                          privProtocol: AES128
-                          privPassword: "{{ secret('SNMP_PRIV_PASSWORD') }}"
-                        bindings:
-                          - oid: "1.3.6.1.2.1.1.5.0"
-                            value: "{{ flow.id }}"
+                tasks:
+                  - id: trap
+                    type: io.kestra.plugin.snmp.SendTrap
+                    host: "nms.example.com"
+                    port: 162
+                    snmpVersion: "v3"
+                    trapOid: "1.3.6.1.4.1.8072.2.3.0.1"
+                    v3:
+                      username: kestra
+                      engineId: "{{ secret('SNMP_ENGINE_ID') }}"
+                      authProtocol: SHA256
+                      authPassword: "{{ secret('SNMP_AUTH_PASSWORD') }}"
+                      privProtocol: AES128
+                      privPassword: "{{ secret('SNMP_PRIV_PASSWORD') }}"
+                    bindings:
+                      - oid: "1.3.6.1.2.1.1.5.0"
+                        value: "{{ flow.id }}"
                 """
         )
     }
@@ -105,7 +105,7 @@ public class SendTrap extends AbstractSnmpTask implements RunnableTask<VoidOutpu
         Address targetAddress = new UdpAddress(rHost + "/" + rPort);
         TransportMapping<UdpAddress> transport = new DefaultUdpTransportMapping();
 
-        try (var snmp = SnmpSession.open(transport, rV3 != null ? rV3.getEngineId() : null)) {
+        try (transport; var snmp = SnmpSession.open(transport, rV3 != null ? rV3.getEngineId() : null)) {
             transport.listen();
 
             SnmpVersion ver = SnmpVersion.fromString(rVersion);

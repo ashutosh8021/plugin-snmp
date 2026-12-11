@@ -102,19 +102,18 @@ public class SendInform extends AbstractSnmpTask implements RunnableTask<SendInf
                 cTarget.setVersion(SnmpConstants.version2c);
                 target = cTarget;
             } else if (rVersion.equalsIgnoreCase("v3")) {
-                var v3sec = rV3;
-                if (v3sec == null)
+                if (rV3 == null)
                     throw new IllegalArgumentException("v3 settings required");
 
-                SnmpSession.addUser(snmp, v3sec);
+                SnmpSession.addUser(snmp, rV3);
 
                 UserTarget uTarget = new UserTarget();
                 uTarget.setAddress(targetAddress);
                 uTarget.setRetries(rRetries);
                 uTarget.setTimeout(rTimeout);
                 uTarget.setVersion(SnmpConstants.version3);
-                uTarget.setSecurityLevel(AbstractSnmpTask.toSecLevel(v3sec));
-                uTarget.setSecurityName(new OctetString(v3sec.getUsername()));
+                uTarget.setSecurityLevel(AbstractSnmpTask.toSecLevel(rV3));
+                uTarget.setSecurityName(new OctetString(rV3.getUsername()));
                 target = uTarget;
             } else {
                 throw new IllegalArgumentException("INFORM supported only for v2c/v3.");
