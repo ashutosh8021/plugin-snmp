@@ -3,6 +3,7 @@ package io.kestra.plugin.snmp;
 import java.time.Instant;
 import java.util.HexFormat;
 
+import org.slf4j.Logger;
 import org.snmp4j.MessageDispatcherImpl;
 import org.snmp4j.Snmp;
 import org.snmp4j.TransportMapping;
@@ -29,8 +30,7 @@ final class SnmpSession {
     private SnmpSession() {
     }
 
-    // One dispatcher, MPv3, USM and set of security protocols per run: nothing is registered in the JVM-wide SecurityModels or
-    // SecurityProtocols, so concurrent runs don't share users, and a run that enables a legacy protocol doesn't enable it for others
+    // Per-run MPv3, USM and SecurityProtocols, so runs never share users or legacy protocols
     static Snmp open(TransportMapping<?> transport, String engineIdHex) {
         var protocols = new SecurityProtocols(SecurityProtocols.SecurityProtocolSet.none);
         protocols.addDefaultProtocols();
@@ -48,7 +48,20 @@ final class SnmpSession {
         return new Snmp(dispatcher, transport);
     }
 
-    static void addUser(Snmp snmp, AbstractSnmpTask.V3Security sec) {
+    static void addUser(Snmp snmp, AbstractSnmpTask.V3Security sec, Logger logger) {
+        if (
+            sec.getAuthProtocol() != null && !sec.getAuthProtocol().isBlank()
+                && AbstractSnmpTask.AuthProtocol.fromStringEnum(sec.getAuthProtocol()).isWeak()
+        ) {
+            logger.warn("SNMPv3 auth protocol '{}' is cryptographically weak and deprecated; prefer SHA256 or higher.", sec.getAuthProtocol());
+        }
+        if (
+            sec.getPrivProtocol() != null && !sec.getPrivProtocol().isBlank()
+                && AbstractSnmpTask.PrivProtocol.fromStringEnum(sec.getPrivProtocol()).isWeak()
+        ) {
+            logger.warn("SNMPv3 privacy protocol '{}' is cryptographically weak and deprecated; prefer AES128 or higher.", sec.getPrivProtocol());
+        }
+
         var username = new OctetString(sec.getUsername());
         var authProtocol = AbstractSnmpTask.AuthProtocol.fromString(sec.getAuthProtocol());
         enableLegacyAuthProtocol(snmp.getUSM().getSecurityProtocols(), authProtocol);
@@ -64,12 +77,11 @@ final class SnmpSession {
         );
     }
 
-    // SNMP4J 3 no longer registers MD5 and SHA-1 by default, as they are weak; they are enabled for this run only when the user picks
-    // one of them for a legacy device
+    // SNMP4J 3 dropped MD5 and SHA-1 from its defaults, so they are added only for a run that selects one
     static void enableLegacyAuthProtocol(SecurityProtocols protocols, OID authProtocol) {
-        if (AuthMD5.ID.equals(authProtocol) && protocols.getAuthenticationProtocol(AuthMD5.ID) == null) {
+        if (AuthMD5.ID.equals(authProtocol)) {
             protocols.addAuthenticationProtocol(new AuthMD5());
-        } else if (AuthSHA.ID.equals(authProtocol) && protocols.getAuthenticationProtocol(AuthSHA.ID) == null) {
+        } else if (AuthSHA.ID.equals(authProtocol)) {
             protocols.addAuthenticationProtocol(new AuthSHA());
         }
     }

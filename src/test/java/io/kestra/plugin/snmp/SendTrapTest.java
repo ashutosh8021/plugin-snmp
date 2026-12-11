@@ -7,6 +7,8 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.snmp4j.security.AuthMD5;
 import org.snmp4j.security.AuthSHA;
 import org.snmp4j.security.SecurityProtocols;
@@ -105,27 +107,9 @@ class SendTrapTest {
         }
     }
 
-    @Test
-    void v3TrapWithMd5AndDes_isDeliveredToALegacyManager() throws Exception {
-        assertLegacyTrapDelivered("MD5", "DES");
-    }
-
-    @Test
-    void v3TrapWithSha1AndAes128_isDeliveredToALegacyManager() throws Exception {
-        assertLegacyTrapDelivered("SHA", "AES128");
-    }
-
-    @Test
-    void v3TrapWithMd5AndNoPrivacy_isDeliveredToALegacyManager() throws Exception {
-        assertLegacyTrapDelivered("MD5", null);
-    }
-
-    @Test
-    void v3TrapWithSha1AndNoPrivacy_isDeliveredToALegacyManager() throws Exception {
-        assertLegacyTrapDelivered("SHA", null);
-    }
-
-    private void assertLegacyTrapDelivered(String authProtocol, String privProtocol) throws Exception {
+    @ParameterizedTest(name = "auth {0}, priv {1}")
+    @CsvSource({ "MD5, DES", "SHA, AES128", "MD5,", "SHA," })
+    void v3TrapWithLegacyProtocols_isDeliveredToALegacyManager(String authProtocol, String privProtocol) throws Exception {
         try (var receiver = new V3TrapReceiver()) {
             receiver.addUser(
                 ENGINE_ID,

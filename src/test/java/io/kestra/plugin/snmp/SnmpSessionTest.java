@@ -1,8 +1,12 @@
 package io.kestra.plugin.snmp;
 
+import java.lang.reflect.Proxy;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.slf4j.Logger;
 import org.snmp4j.security.AuthHMAC192SHA256;
 import org.snmp4j.security.AuthMD5;
 import org.snmp4j.security.AuthSHA;
@@ -75,5 +79,60 @@ class SnmpSessionTest {
 
         SnmpSession.enableLegacyAuthProtocol(protocols, AuthSHA.ID);
         assertThat(protocols.getAuthenticationProtocol(AuthSHA.ID), notNullValue());
+    }
+
+    @Test
+    void enableLegacyAuthProtocol_keepsTheProtocolAlreadyRegistered() {
+        var protocols = new SecurityProtocols(SecurityProtocols.SecurityProtocolSet.none);
+
+        SnmpSession.enableLegacyAuthProtocol(protocols, AuthMD5.ID);
+        var first = protocols.getAuthenticationProtocol(AuthMD5.ID);
+        SnmpSession.enableLegacyAuthProtocol(protocols, AuthMD5.ID);
+
+        assertThat(protocols.getAuthenticationProtocol(AuthMD5.ID), sameInstance(first));
+    }
+
+    // addUser is shared by SendTrap and SendInform, so both log the warning
+    @Test
+    void addUser_warnsAboutWeakProtocols() throws Exception {
+        var warnings = warnings("MD5", "DES");
+
+        assertThat(warnings, hasSize(2));
+        assertThat(warnings.get(0), allOf(containsString("auth protocol"), containsString("weak")));
+        assertThat(warnings.get(1), allOf(containsString("privacy protocol"), containsString("weak")));
+    }
+
+    @Test
+    void addUser_doesNotWarnAboutStrongProtocols() throws Exception {
+        assertThat(warnings("SHA256", "AES128"), empty());
+    }
+
+    private static List<String> warnings(String authProtocol, String privProtocol) throws Exception {
+        var warnings = new ArrayList<String>();
+        var logger = (Logger) Proxy.newProxyInstance(
+            Logger.class.getClassLoader(),
+            new Class<?>[] { Logger.class },
+            (proxy, method, args) ->
+            {
+                if (method.getName().equals("warn")) {
+                    warnings.add(String.valueOf(args[0]));
+                }
+                return method.getReturnType() == boolean.class ? Boolean.FALSE : null;
+            }
+        );
+        try (var snmp = SnmpSession.open(new DefaultUdpTransportMapping(), null)) {
+            SnmpSession.addUser(
+                snmp,
+                AbstractSnmpTask.V3Security.builder()
+                    .username("legacy")
+                    .authProtocol(authProtocol)
+                    .authPassword("legacy-auth-pass")
+                    .privProtocol(privProtocol)
+                    .privPassword("legacy-priv-pass")
+                    .build(),
+                logger
+            );
+        }
+        return warnings;
     }
 }

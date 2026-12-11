@@ -10,8 +10,6 @@ import org.snmp4j.ScopedPDU;
 import org.snmp4j.Snmp;
 import org.snmp4j.mp.MPv3;
 import org.snmp4j.security.AuthHMAC192SHA256;
-import org.snmp4j.security.AuthMD5;
-import org.snmp4j.security.AuthSHA;
 import org.snmp4j.security.PrivAES128;
 import org.snmp4j.security.SecurityProtocols;
 import org.snmp4j.security.USM;
@@ -29,11 +27,8 @@ class V3TrapReceiver implements AutoCloseable {
     private final LinkedBlockingQueue<CommandResponderEvent<?>> received = new LinkedBlockingQueue<>();
 
     V3TrapReceiver() throws IOException {
-        // Its own protocols, with the legacy ones an old manager accepts, so the JVM-wide instance is left as the sender finds it
-        var protocols = new SecurityProtocols(SecurityProtocols.SecurityProtocolSet.none);
-        protocols.addDefaultProtocols();
-        protocols.addAuthenticationProtocol(new AuthMD5());
-        protocols.addAuthenticationProtocol(new AuthSHA());
+        // Its own protocols (defaults plus MD5 and SHA, like an old manager), so the JVM-wide instance is left untouched
+        var protocols = new SecurityProtocols(SecurityProtocols.SecurityProtocolSet.maxCompatibility);
         transport = new DefaultUdpTransportMapping(new UdpAddress("127.0.0.1/0"));
         usm = new USM(protocols, new OctetString(MPv3.createLocalEngineID()), 0);
         var dispatcher = new MessageDispatcherImpl();

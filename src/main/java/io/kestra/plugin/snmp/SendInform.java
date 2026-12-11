@@ -106,7 +106,7 @@ public class SendInform extends AbstractSnmpTask implements RunnableTask<SendInf
                 if (v3sec == null)
                     throw new IllegalArgumentException("v3 settings required");
 
-                SnmpSession.addUser(snmp, v3sec);
+                SnmpSession.addUser(snmp, v3sec, runContext.logger());
 
                 UserTarget uTarget = new UserTarget();
                 uTarget.setAddress(targetAddress);
