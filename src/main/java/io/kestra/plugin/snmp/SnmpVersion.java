@@ -72,15 +72,7 @@ public enum SnmpVersion {
             if (sec == null)
                 throw new IllegalArgumentException("v3 settings required");
 
-            if (sec.getAuthProtocol() != null && !sec.getAuthProtocol().isBlank()
-                && AbstractSnmpTask.AuthProtocol.fromStringEnum(sec.getAuthProtocol()).isWeak()) {
-                runContext.logger().warn("SNMPv3 auth protocol '{}' is cryptographically weak and deprecated; prefer SHA256 or higher.", sec.getAuthProtocol());
-            }
-            if (sec.getPrivProtocol() != null && !sec.getPrivProtocol().isBlank()
-                && AbstractSnmpTask.PrivProtocol.fromStringEnum(sec.getPrivProtocol()).isWeak()) {
-                runContext.logger().warn("SNMPv3 privacy protocol '{}' is cryptographically weak and deprecated; prefer AES128 or higher.", sec.getPrivProtocol());
-            }
-
+            AbstractSnmpTask.warnWeakProtocols(runContext, sec);
             SnmpSession.addUser(snmp, sec);
 
             ScopedPDU pdu = new ScopedPDU();

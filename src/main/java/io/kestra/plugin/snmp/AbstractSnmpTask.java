@@ -18,6 +18,7 @@ import org.snmp4j.smi.OID;
 
 import io.kestra.core.models.property.Property;
 import io.kestra.core.models.tasks.Task;
+import io.kestra.core.runners.RunContext;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
@@ -81,6 +82,17 @@ public abstract class AbstractSnmpTask extends Task {
         if (auth)
             return SecurityLevel.AUTH_NOPRIV;
         return SecurityLevel.NOAUTH_NOPRIV;
+    }
+
+    public static void warnWeakProtocols(RunContext runContext, V3Security sec) {
+        if (sec.getAuthProtocol() != null && !sec.getAuthProtocol().isBlank()
+            && AuthProtocol.fromStringEnum(sec.getAuthProtocol()).isWeak()) {
+            runContext.logger().warn("SNMPv3 auth protocol '{}' is cryptographically weak and deprecated; prefer SHA256 or higher.", sec.getAuthProtocol());
+        }
+        if (sec.getPrivProtocol() != null && !sec.getPrivProtocol().isBlank()
+            && PrivProtocol.fromStringEnum(sec.getPrivProtocol()).isWeak()) {
+            runContext.logger().warn("SNMPv3 privacy protocol '{}' is cryptographically weak and deprecated; prefer AES128 or higher.", sec.getPrivProtocol());
+        }
     }
 
     @Getter

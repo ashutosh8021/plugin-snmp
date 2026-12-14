@@ -39,4 +39,35 @@ class SendInformTest {
         SendInform.Output output = task.run(runContextFactory.of());
         assertThat(output.isAcknowledged(), is(true));
     }
+
+    @Test
+    void testInformV3() throws Exception {
+        var task = SendInform.builder()
+            .host(Property.ofValue("localhost"))
+            .port(Property.ofValue(162))
+            .snmpVersion(Property.ofValue("v3"))
+            .v3(
+                Property.ofValue(
+                    AbstractSnmpTask.V3Security.builder()
+                        .username("kestra")
+                        .authProtocol("SHA256")
+                        .authPassword("kestra-auth-pass")
+                        .privProtocol("AES128")
+                        .privPassword("kestra-priv-pass")
+                        .build()
+                )
+            )
+            .trapOid(Property.ofValue("1.3.6.1.4.1.8072.2.3.0.1"))
+            .bindings(
+                Property.ofValue(
+                    List.of(
+                        AbstractSnmpTask.VarBind.builder().oid(Property.ofValue("1.3.6.1.2.1.1.3.0")).value(Property.ofValue("100")).build()
+                    )
+                )
+            )
+            .build();
+
+        var output = task.run(runContextFactory.of());
+        assertThat(output.isAcknowledged(), is(true));
+    }
 }

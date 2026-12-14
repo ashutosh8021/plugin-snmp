@@ -79,7 +79,7 @@ public class SendInform extends AbstractSnmpTask implements RunnableTask<SendInf
         try (transport; var snmp = SnmpSession.open(transport, rV3 != null ? rV3.getEngineId() : null)) {
             transport.listen();
 
-            PDU pdu = new PDU();
+            var pdu = rVersion.equalsIgnoreCase("v3") ? new ScopedPDU() : new PDU();
             pdu.setType(PDU.INFORM);
             pdu.add(new VariableBinding(SnmpConstants.snmpTrapOID, new OID(rTrapOid)));
             if (rBindings != null) {
@@ -106,6 +106,7 @@ public class SendInform extends AbstractSnmpTask implements RunnableTask<SendInf
                 if (v3sec == null)
                     throw new IllegalArgumentException("v3 settings required");
 
+                AbstractSnmpTask.warnWeakProtocols(runContext, v3sec);
                 SnmpSession.addUser(snmp, v3sec);
 
                 UserTarget uTarget = new UserTarget();
