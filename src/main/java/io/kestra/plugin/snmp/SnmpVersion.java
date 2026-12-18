@@ -72,7 +72,8 @@ public enum SnmpVersion {
             if (sec == null)
                 throw new IllegalArgumentException("v3 settings required");
 
-            SnmpSession.addUser(snmp, sec, runContext.logger());
+            AbstractSnmpTask.warnWeakProtocols(runContext, sec);
+            SnmpSession.addUser(snmp, sec);
 
             ScopedPDU pdu = new ScopedPDU();
             pdu.setType(PDU.NOTIFICATION);
